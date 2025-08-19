@@ -1,0 +1,71 @@
+provider "aws" {
+  region = "ap-south-1"
+}
+
+# Security Group
+resource "aws_security_group" "terraform_sg" {
+  name        = "terraform-sg"
+  description = "Allow SSH and HTTP"
+
+  ingress {
+    from_port   = 22
+    to_port     = 22
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  ingress {
+    from_port   = 80
+    to_port     = 80
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+}
+
+# EC2 Instance
+resource "aws_instance" "example" {
+  ami           = "ami-0f918f7e67a3323f0"
+  instance_type = "t2.micro"
+  key_name      = "demo_website_key"
+
+  vpc_security_group_ids = [aws_security_group.terraform_sg.id]
+
+  user_data = <<-EOF
+            #!/bin/bash
+            apt update -y
+            apt install -y git apache2
+
+            # Clone into ubuntu's home
+            git clone https://github.com/Saptha-Ghiri/devops_project_1.git /home/ubuntu/devops_project_1
+
+            # Move index.html to Apache root
+            mv /home/ubuntu/devops_project_1/index.html /var/www/html/index.html
+
+            # Start Apache
+            systemctl start apache2
+            systemctl enable apache2
+            EOF
+
+
+  tags = {
+    Name = "Terraform-EC2"
+  }
+}
+
+
+output "instance_public_ip" {
+  description = "Public IP of the EC2 instance"
+  value       = aws_instance.example.public_ip
+}
+
+output "instance_public_dns" {
+  description = "Public DNS of the EC2 instance"
+  value       = aws_instance.example.public_dns
+}
